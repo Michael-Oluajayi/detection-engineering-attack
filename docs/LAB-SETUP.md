@@ -174,7 +174,3 @@ Work through [`tests/TEST-PLAN.md`](../tests/TEST-PLAN.md). For each detection:
 
 - Delete the CloudTrail trail and S3 bucket, the SQS queue, and the Splunk IAM user's access key, and disable GuardDuty in the lab account when you're done, or leave them if the cost is fine.
 - Revert the Windows VMs to a clean snapshot.
-
-## Before you commit screenshots
-
-Blur or crop your real Windows username, host PC name, AWS account ID, and any access key IDs.
