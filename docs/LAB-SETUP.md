@@ -124,7 +124,7 @@ Save each one: **Save As > Alert**, run on a cron schedule every 5 minutes (`*/5
 
 ## 3. AWS CloudTrail
 
-How AWS activity reaches Splunk <img width="3608" height="609" alt="554setup-04-aws-log-flow" src="https://github.com/user-attachments/assets/d71da4c5-6704-4708-8bb5-80f0640dd4b2" />
+How AWS activity reaches Splunk <img width="3608" height="609" alt="How AWS activity reaches Splunk" src="https://github.com/user-attachments/assets/d71da4c5-6704-4708-8bb5-80f0640dd4b2" />
 
 
 1. Use a **dedicated lab AWS account** with a budget alert (**Billing > Budgets**, for example $10).
@@ -138,8 +138,8 @@ How AWS activity reaches Splunk <img width="3608" height="609" alt="554setup-04-
    sourcetype=aws:cloudtrail | stats count by eventName
    ```
 
-<img width="1192" height="624" alt="118setup-08-cloudtrail-settings-reference" src="https://github.com/user-attachments/assets/1c7efa06-bd1d-4724-868a-152ee3bc2e8a" /> (trail settings showing all regions)
-<img width="2132" height="335" alt="119setup-09-aws-input-reference" src="https://github.com/user-attachments/assets/d909f520-8b06-427b-8b9f-d12e06d54482" /> (the search above with events)
+<img width="1192" height="624" alt="How AWS activity reaches Splunk" src="https://github.com/user-attachments/assets/1c7efa06-bd1d-4724-868a-152ee3bc2e8a" /> (trail settings showing all regions)
+<img width="2132" height="335" alt="How AWS activity reaches Splunk" src="https://github.com/user-attachments/assets/d909f520-8b06-427b-8b9f-d12e06d54482" /> (the search above with events)
 
 > Never commit the Splunk access key. Delete the IAM user's key when you finish the lab.
 
