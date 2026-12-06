@@ -6,7 +6,7 @@ How to build the lab used to test every detection. Total cost: $0 for the Window
 
 **New to this?** The lab has three parts: Windows computers that get "attacked," a SIEM (Splunk) that collects their logs and fires alerts, and an AWS account whose activity log (CloudTrail) also flows into Splunk.
 
-![Lab network layout](<img width="1541" height="618" alt="001setup-03-event-id-cheatsheet" src="https://github.com/user-attachments/assets/2b6f69a2-9ef6-4e67-a6e4-2c056a739d65" />)
+![Lab network layout]<img width="2548" height="1189" alt="551setup-01-lab-network" src="https://github.com/user-attachments/assets/82b8b7ac-49b2-447a-9645-90c7a47c7117" />
 
 | Machine | What it is | IP address | RAM |
 |---|---|---|---|
