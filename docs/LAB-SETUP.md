@@ -4,16 +4,6 @@ How to build the lab used to test every detection. Total cost: $0 for the Window
 
 > Build this only on your own machines and your own AWS account. Keep the Windows VMs on an isolated virtual network.
 
-**New to this?** The lab has three parts: Windows computers that get "attacked," a SIEM (Splunk) that collects their logs and fires alerts, and an AWS account whose activity log (CloudTrail) also flows into Splunk.
-
-Lab network layout <img width="2548" height="1189" alt="551setup-01-lab-network" src="https://github.com/user-attachments/assets/82b8b7ac-49b2-447a-9645-90c7a47c7117" />
-
-| Machine | What it is | IP address | RAM |
-|---|---|---|---|
-| DC01 | Windows Server, domain controller and DNS | 10.0.50.10 | 4 GB |
-| CLIENT01 | Windows 11 workstation, where attacks are run | 10.0.50.20 | 4 GB |
-| SIEM01 | Ubuntu Server running Splunk Free | 10.0.50.30 | 4 GB |
-
 ---
 
 ## 1. Windows endpoints
