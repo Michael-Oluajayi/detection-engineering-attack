@@ -20,7 +20,8 @@ How to build the lab used to test every detection. Total cost: $0 for the Window
 
 Reuse the domain from the [Active Directory Help Desk lab](https://github.com/Michael-Oluajayi/learn-oluajayi-labs/tree/main/secplus-active-directory-helpdesk) (DC01 + CLIENT01), or build two fresh VMs from the free Microsoft evaluation ISOs.
 
-📸 **Your screenshot:** `screenshots/setup-01-vms.png` (VirtualBox or Hyper-V showing all three VMs)
+📸 <img width="1895" height="1026" alt="111setup-01-lab-network" src="https://github.com/user-attachments/assets/d94cdf84-c0f3-4c2c-a130-3acbfc1284c3" />
+ `screenshots/setup-01-vms.png` (VirtualBox or Hyper-V showing all three VMs)
 
 ### How Windows activity turns into an alert
 
@@ -39,8 +40,12 @@ Windows records activity in two places. **Sysmon** adds detailed logs (every pro
    ```
 4. Confirm events in Event Viewer: **Applications and Services Logs > Microsoft > Windows > Sysmon > Operational**. Open Notepad, then refresh. You should see an Event ID 1 for `notepad.exe`.
 
-📸 **Your screenshot:** `screenshots/setup-02-sysmon-install.png` (PowerShell showing Sysmon installed)
-📸 **Your screenshot:** `screenshots/setup-03-sysmon-events.png` (Event Viewer showing Sysmon Event ID 1)
+📸 <img width="2751" height="417" alt="112setup-02-windows-log-flow" src="https://github.com/user-attachments/assets/e36b23bf-13e5-44a1-a91c-959039d00f86" />
+ `screenshots/setup-02-sysmon-install.png` (PowerShell showing Sysmon installed)<img width="1895" height="1026" alt="111setup-01-lab-network" src="https://github.com/user-attachments/assets/9513ab23-ac80-4c66-88ae-0417fbdb7cf8" />
+<img width="1895" height="1026" alt="111setup-01-lab-network" src="https://github.com/user-attachments/assets/5066190e-f64f-472e-a754-b3e2a10c7aa2" />
+
+📸 <img width="1541" height="618" alt="113setup-03-event-id-cheatsheet" src="https://github.com/user-attachments/assets/1381079a-ffb1-436d-8655-34d0bed0d1b6" />
+ `screenshots/setup-03-sysmon-events.png` (Event Viewer showing Sysmon Event ID 1)
 
 ### Turn on the Windows audit policy
 
@@ -62,7 +67,7 @@ Check it worked:
 auditpol /get /category:*
 ```
 
-📸 **Your screenshot:** `screenshots/setup-04-auditpol.png` (auditpol output with Process Creation set to Success)
+📸 <img width="2691" height="417" alt="114setup-04-aws-log-flow" src="https://github.com/user-attachments/assets/a3064fab-aeeb-4cdc-b5b2-d7bd61fb4459" /> `screenshots/setup-04-auditpol.png` (auditpol output with Process Creation set to Success)
 
 ### Event IDs this lab uses
 
@@ -87,7 +92,7 @@ Elastic Security works too (see the note at the end of this section), but these 
 6. Create the index: **Settings > Indexes > New Index**, name it `wineventlog`.
 7. Install two add-ons from **Apps > Find More Apps**: **Splunk Add-on for Microsoft Windows** and **Splunk Add-on for Sysmon**. These make the field names match the SPL in `queries/splunk/`.
 
-📸 **Your screenshot:** `screenshots/setup-05-splunk-home.png` (Splunk home page after login)
+📸 <img width="2245" height="489" alt="115setup-05-testing-loop" src="https://github.com/user-attachments/assets/a498bd21-980b-4aea-a95c-b61bdaa71754" /> `screenshots/setup-05-splunk-home.png` (Splunk home page after login)
 
 ### Install the Universal Forwarder on DC01 and CLIENT01
 
