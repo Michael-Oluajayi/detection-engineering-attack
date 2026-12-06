@@ -1,0 +1,45 @@
+name: Detections CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y graphviz
+          pip install -r requirements.txt
+
+      - name: Build rules, queries, coverage layer, and docs from the catalog
+        run: python scripts/build.py
+
+      - name: Render diagrams
+        run: python scripts/diagrams.py
+
+      - name: Lint Sigma rules
+        run: sigma check rules/
+
+      - name: Fail if generated files are out of date
+        run: |
+          git diff --stat -- rules queries navigator tests docs README.md
+          git diff --quiet -- rules queries navigator tests docs README.md || \
+            (echo "::error::Generated files changed. Run 'python scripts/build.py' locally and commit the result." && exit 1)
+
+      - name: Upload converted queries
+        uses: actions/upload-artifact@v4
+        with:
+          name: siem-queries
+          path: queries/
