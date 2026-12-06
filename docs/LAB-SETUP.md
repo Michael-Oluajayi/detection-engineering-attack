@@ -4,23 +4,43 @@ How to build the lab used to test every detection. Total cost: $0 for the Window
 
 > Build this only on your own machines and your own AWS account. Keep the Windows VMs on an isolated virtual network.
 
+**New to this?** The lab has three parts: Windows computers that get "attacked," a SIEM (Splunk) that collects their logs and fires alerts, and an AWS account whose activity log (CloudTrail) also flows into Splunk.
+
+![Lab network layout](../images/setup-01-lab-network.png)
+
+| Machine | What it is | IP address | RAM |
+|---|---|---|---|
+| DC01 | Windows Server, domain controller and DNS | 10.0.50.10 | 4 GB |
+| CLIENT01 | Windows 11 workstation, where attacks are run | 10.0.50.20 | 4 GB |
+| SIEM01 | Ubuntu Server running Splunk Free | 10.0.50.30 | 4 GB |
+
 ---
 
 ## 1. Windows endpoints
 
 Reuse the domain from the [Active Directory Help Desk lab](https://github.com/Michael-Oluajayi/learn-oluajayi-labs/tree/main/secplus-active-directory-helpdesk) (DC01 + CLIENT01), or build two fresh VMs from the free Microsoft evaluation ISOs.
 
+📸 **Your screenshot:** `screenshots/setup-01-vms.png` (VirtualBox or Hyper-V showing all three VMs)
+
+### How Windows activity turns into an alert
+
+![How Windows activity becomes a Splunk alert](../images/setup-02-windows-log-flow.png)
+
+Windows records activity in two places. **Sysmon** adds detailed logs (every program that starts, with its full command line). The built-in **Security log** records account and logon activity, but only after you turn on the right audit settings.
+
 ### Install Sysmon on CLIENT01 and DC01
 
-1. Download Sysmon from Microsoft Sysinternals.
-2. Download the community config from the `SwiftOnSecurity/sysmon-config` GitHub repo (`sysmonconfig-export.xml`).
-3. Install from an elevated prompt:
+1. Download Sysmon from Microsoft Sysinternals and unzip it to `C:\Tools\Sysmon`.
+2. Download the community config from the `SwiftOnSecurity/sysmon-config` GitHub repo (`sysmonconfig-export.xml`) into the same folder.
+3. Open PowerShell **as Administrator** and install:
    ```powershell
+   cd C:\Tools\Sysmon
    .\Sysmon64.exe -accepteula -i sysmonconfig-export.xml
    ```
-4. Confirm events in Event Viewer: **Applications and Services Logs > Microsoft > Windows > Sysmon > Operational**.
+4. Confirm events in Event Viewer: **Applications and Services Logs > Microsoft > Windows > Sysmon > Operational**. Open Notepad, then refresh. You should see an Event ID 1 for `notepad.exe`.
 
-Sysmon event IDs used by these rules: **1** (process creation), **10** (process access), **13** (registry value set).
+📸 **Your screenshot:** `screenshots/setup-02-sysmon-install.png` (PowerShell showing Sysmon installed)
+📸 **Your screenshot:** `screenshots/setup-03-sysmon-events.png` (Event Viewer showing Sysmon Event ID 1)
 
 ### Turn on the Windows audit policy
 
@@ -36,54 +56,129 @@ auditpol /set /subcategory:"Account Lockout" /success:enable
 reg add "HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit" /v ProcessCreationIncludeCmdLine_Enabled /t REG_DWORD /d 1 /f
 ```
 
-Security event IDs used: **1102, 4624, 4688, 4720, 4728, 4732, 4740, 4756**.
+Check it worked:
 
-## 2. SIEM
+```powershell
+auditpol /get /category:*
+```
 
-Pick one:
+📸 **Your screenshot:** `screenshots/setup-04-auditpol.png` (auditpol output with Process Creation set to Success)
 
-| Option | Notes |
-|---|---|
-| **Splunk Free** (Ubuntu VM or the homelab server) | 500 MB/day limit is plenty for a lab. Install the Universal Forwarder on each Windows VM and collect `Security` and `Microsoft-Windows-Sysmon/Operational`. Install the Splunk Add-on for Microsoft Windows and the Splunk Add-on for Sysmon so field names match the SPL in `queries/splunk/`. |
-| **Elastic Security** (Elastic Cloud trial or self-hosted) | Install Winlogbeat on each Windows VM. The Lucene queries in `queries/elastic/` use ECS field names from Winlogbeat 7+. |
+### Event IDs this lab uses
 
-**Splunk:** the converted queries contain only the detection logic. Put your index and sourcetype in front, for example:
+![Windows event IDs this lab needs](../images/setup-03-event-id-cheatsheet.png)
+
+## 2. SIEM (Splunk Free)
+
+Elastic Security works too (see the note at the end of this section), but these steps use Splunk.
+
+### Install Splunk on SIEM01 (Ubuntu Server)
+
+1. Create a free account on splunk.com and download **Splunk Enterprise** for Linux (`.deb`). Copy it to SIEM01.
+2. Install and start it:
+   ```bash
+   sudo dpkg -i splunk-*.deb
+   sudo /opt/splunk/bin/splunk start --accept-license
+   sudo /opt/splunk/bin/splunk enable boot-start
+   ```
+3. Open `http://10.0.50.30:8000` in a browser and log in with the admin account you created during install.
+4. Switch to the free license: **Settings > Licensing > Change license group > Free license**. The 500 MB/day limit is plenty for a lab.
+5. Turn on receiving: **Settings > Forwarding and receiving > Configure receiving > New Receiving Port > 9997**.
+6. Create the index: **Settings > Indexes > New Index**, name it `wineventlog`.
+7. Install two add-ons from **Apps > Find More Apps**: **Splunk Add-on for Microsoft Windows** and **Splunk Add-on for Sysmon**. These make the field names match the SPL in `queries/splunk/`.
+
+📸 **Your screenshot:** `screenshots/setup-05-splunk-home.png` (Splunk home page after login)
+
+### Install the Universal Forwarder on DC01 and CLIENT01
+
+1. Download the **Splunk Universal Forwarder** for Windows (`.msi`) and run it.
+2. When asked for a **Receiving Indexer**, enter `10.0.50.30` port `9997`. Skip the deployment server.
+3. Create or edit `C:\Program Files\SplunkUniversalForwarder\etc\system\local\inputs.conf`:
+   ```ini
+   [WinEventLog://Security]
+   index = wineventlog
+   renderXml = true
+
+   [WinEventLog://Microsoft-Windows-Sysmon/Operational]
+   index = wineventlog
+   renderXml = true
+   ```
+4. Restart the forwarder:
+   ```powershell
+   & "C:\Program Files\SplunkUniversalForwarder\bin\splunk.exe" restart
+   ```
+5. In Splunk, run this search. You should see both hosts and both log types:
+   ```
+   index=wineventlog | stats count by host, sourcetype
+   ```
+
+📸 **Your screenshot:** `screenshots/setup-06-logs-flowing.png` (the search above showing DC01 and CLIENT01)
+
+### Load the detections
+
+The converted queries contain only the detection logic. Put your index and sourcetype in front, for example:
 
 ```
 index=wineventlog sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" <query from queries/splunk/...>
 ```
 
-Save each one as an **Alert** that runs every 5 minutes over the last 5 minutes.
+Save each one: **Save As > Alert**, run on a cron schedule every 5 minutes (`*/5 * * * *`), time range last 5 minutes, trigger when results are greater than 0, action **Add to Triggered Alerts**.
+
+📸 **Your screenshot:** `screenshots/setup-07-saved-alerts.png` (Searches, Reports, and Alerts page listing your detections)
+
+> **Using Elastic instead?** Install Winlogbeat on each Windows VM. The Lucene queries in `queries/elastic/` use ECS field names from Winlogbeat 7+.
 
 ## 3. AWS CloudTrail
 
-1. Use a **dedicated lab AWS account** with a budget alert.
-2. Create a CloudTrail trail for **all regions**, management events, delivering to a new S3 bucket.
-3. Ingest into the SIEM:
-   - **Splunk:** Splunk Add-on for AWS, S3 input (or SQS-based S3) for the CloudTrail bucket.
-   - **Elastic:** the AWS integration, CloudTrail data stream.
-4. Turn on **GuardDuty** (needed for DET-020).
+![How AWS activity reaches Splunk](../images/setup-04-aws-log-flow.png)
+
+1. Use a **dedicated lab AWS account** with a budget alert (**Billing > Budgets**, for example $10).
+2. **CloudTrail > Create trail:** apply to all regions, management events (read and write), and create a new S3 bucket for the logs.
+3. **SQS:** create a standard queue, then on the S3 bucket add an **event notification** for "All object create events" that sends to the queue.
+4. **IAM:** create a user for Splunk with read-only access to that bucket and permission to read and delete messages from that queue. Create an access key for it.
+5. **Splunk:** install the **Splunk Add-on for AWS**, add the access key under **Configuration > Account**, then **Inputs > Create New Input > CloudTrail > SQS-Based S3**, pointing at your queue. Set sourcetype `aws:cloudtrail`.
+6. Turn on **GuardDuty** (needed for DET-020).
+7. Check it worked by running an AWS CLI command (`aws s3 ls`), wait about 10 minutes, then search:
+   ```
+   sourcetype=aws:cloudtrail | stats count by eventName
+   ```
+
+📸 **Your screenshot:** `screenshots/setup-08-cloudtrail-trail.png` (trail settings showing all regions)
+📸 **Your screenshot:** `screenshots/setup-09-cloudtrail-in-splunk.png` (the search above with events)
+
+> Never commit the Splunk access key. Delete the IAM user's key when you finish the lab.
 
 ## 4. Emulation tools
 
 | Tool | Platform | Install |
 |---|---|---|
-| **Atomic Red Team** (Invoke-AtomicRedTeam) | Windows | `IEX (IWR 'https://raw.githubusercontent.com/redcanaryco/invoke-atomicredteam/master/install-atomicredteam.ps1' -UseBasicParsing); Install-AtomicRedTeam -getAtomics` |
+| **Atomic Red Team** (Invoke-AtomicRedTeam) | Windows (CLIENT01) | `IEX (IWR 'https://raw.githubusercontent.com/redcanaryco/invoke-atomicredteam/master/install-atomicredteam.ps1' -UseBasicParsing); Install-AtomicRedTeam -getAtomics` |
 | **Stratus Red Team** | AWS | Download the release binary from the `DataDog/stratus-red-team` GitHub repo, set AWS credentials for the lab account, then `stratus detonate <technique-id>` and `stratus cleanup <technique-id>` |
 
 Microsoft Defender will block some Atomic tests. On the **lab VM only**, add an exclusion for `C:\AtomicRedTeam`, and note in the test plan that DET-009 (Defender disabled) is expected to fire when you do this.
 
+📸 **Your screenshot:** `screenshots/setup-10-atomic-installed.png` (Invoke-AtomicTest loaded in PowerShell)
+
 ## 5. Run the tests
+
+![Testing loop for every detection](../images/setup-05-testing-loop.png)
 
 Work through [`tests/TEST-PLAN.md`](../tests/TEST-PLAN.md). For each detection:
 
-1. Run the emulation command.
-2. Confirm the alert in the SIEM.
-3. Screenshot the alert and save it as `screenshots/det-0XX-alert.png`.
-4. Record pass or fail, the time to alert, and any false positives you saw.
-5. Clean up (`Invoke-AtomicTest <id> -Cleanup`, `stratus cleanup <id>`).
+1. Take a VM snapshot so you can roll back.
+2. Run the emulation command.
+3. Wait up to 5 minutes and confirm the alert in **Activity > Triggered Alerts**.
+4. Screenshot the attack and the alert: `screenshots/det-0XX-emulation.png` and `screenshots/det-0XX-alert.png`.
+5. Record pass or fail, the time to alert, and any false positives you saw.
+6. Clean up (`Invoke-AtomicTest <id> -Cleanup`, `stratus cleanup <id>`).
+
+**No alert?** Check in this order: is the event in Splunk at all (search for it directly)? Do the field names match (look at a raw event)? Is the rule logic right (run the query by hand over the last hour)?
 
 ## 6. Teardown
 
-- Delete the CloudTrail trail and S3 bucket, and disable GuardDuty in the lab account when you're done, or leave them if the cost is fine.
+- Delete the CloudTrail trail and S3 bucket, the SQS queue, and the Splunk IAM user's access key, and disable GuardDuty in the lab account when you're done, or leave them if the cost is fine.
 - Revert the Windows VMs to a clean snapshot.
+
+## Before you commit screenshots
+
+Blur or crop your real Windows username, host PC name, AWS account ID, and any access key IDs.
