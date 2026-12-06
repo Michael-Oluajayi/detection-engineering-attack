@@ -31,10 +31,8 @@ Windows records activity in two places. **Sysmon** adds detailed logs (every pro
 4. Confirm events in Event Viewer: **Applications and Services Logs > Microsoft > Windows > Sysmon > Operational**. Open Notepad, then refresh. You should see an Event ID 1 for `notepad.exe`.
 
 <img width="2751" height="417" alt="112setup-02-windows-log-flow" src="https://github.com/user-attachments/assets/e36b23bf-13e5-44a1-a91c-959039d00f86" />
-(PowerShell showing Sysmon installed)<img width="1895" height="1026" alt="111setup-01-lab-network" src="https://github.com/user-attachments/assets/9513ab23-ac80-4c66-88ae-0417fbdb7cf8" />
-<img width="1895" height="1026" alt="111setup-01-lab-network" src="https://github.com/user-attachments/assets/5066190e-f64f-472e-a754-b3e2a10c7aa2" />
-
-<img width="1541" height="618" alt="113setup-03-event-id-cheatsheet" src="https://github.com/user-attachments/assets/1381079a-ffb1-436d-8655-34d0bed0d1b6" />
+(PowerShell showing Sysmon installed)
+png...
 (Event Viewer showing Sysmon Event ID 1)
 
 ### Turn on the Windows audit policy
