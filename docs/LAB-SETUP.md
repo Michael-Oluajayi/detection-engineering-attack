@@ -10,7 +10,7 @@ How to build the lab used to test every detection. Total cost: $0 for the Window
 
 Reuse the domain from the [Active Directory Help Desk lab](https://github.com/Michael-Oluajayi/learn-oluajayi-labs/tree/main/secplus-active-directory-helpdesk) (DC01 + CLIENT01), or build two fresh VMs from the free Microsoft evaluation ISOs.
 
-<img width="1895" height="1026" alt="111setup-01-lab-network" src="https://github.com/user-attachments/assets/d94cdf84-c0f3-4c2c-a130-3acbfc1284c3" />
+<img width="1895" height="1026" alt="" src="https://github.com/user-attachments/assets/d94cdf84-c0f3-4c2c-a130-3acbfc1284c3" />
 (VirtualBox or Hyper-V showing all three VMs)
 
 ### How Windows activity turns into an alert
