@@ -168,7 +168,8 @@ Microsoft Defender will block some Atomic tests. On the **lab VM only**, add an 
 
 ## 5. Run the tests
 
-![Testing loop for every detection](../images/setup-05-testing-loop.png)
+Testing loop for every detection <img width="2823" height="679" alt="555setup-05-testing-loop" src="https://github.com/user-attachments/assets/5fe807cd-b3e9-4896-b31c-ef019585120f" />
+
 
 Work through [`tests/TEST-PLAN.md`](../tests/TEST-PLAN.md). For each detection:
 
