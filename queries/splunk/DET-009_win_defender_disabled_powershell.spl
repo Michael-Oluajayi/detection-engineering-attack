@@ -1,0 +1,1 @@
+CommandLine IN ("*DisableRealtimeMonitoring $true*", "*DisableRealtimeMonitoring 1*", "*Add-MpPreference -ExclusionPath C:\\*")
