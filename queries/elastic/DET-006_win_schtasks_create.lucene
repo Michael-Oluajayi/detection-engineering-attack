@@ -1,0 +1,1 @@
+(process.executable:*\\schtasks.exe AND process.command_line:*\/create*) AND (NOT (user.name:(*SYSTEM* OR *NT\ AUTHORITY*)))
