@@ -6,6 +6,18 @@ How to build the lab used to test every detection. Total cost: $0 for the Window
 
 ---
 
+**New to this?** The lab has three parts: Windows computers that get "attacked," a SIEM (Splunk) that collects their logs and fires alerts, and an AWS account whose activity log (CloudTrail) also flows into Splunk.
+
+<img width="900" alt="Lab network layout" src="https://github.com/user-attachments/assets/d94cdf84-c0f3-4c2c-a130-3acbfc1284c3" />
+
+| Machine | What it is | IP address | RAM |
+|---|---|---|---|
+| DC01 | Windows Server, domain controller and DNS | 10.0.50.10 | 4 GB |
+| CLIENT01 | Windows 11 workstation, where attacks are run | 10.0.50.20 | 4 GB |
+| SIEM01 | Ubuntu Server running Splunk Free | 10.0.50.30 | 4 GB |
+
+---
+
 ## 1. Windows endpoints
 
 Reuse the domain from the [Active Directory Help Desk lab](https://github.com/Michael-Oluajayi/learn-oluajayi-labs/tree/main/secplus-active-directory-helpdesk) (DC01 + CLIENT01), or build two fresh VMs from the free Microsoft evaluation ISOs.
