@@ -1,0 +1,1 @@
+eventSource:s3.amazonaws.com AND (eventName:(DeletePublicAccessBlock OR PutBucketPolicy OR PutBucketAcl OR DeleteBucketPolicy))
