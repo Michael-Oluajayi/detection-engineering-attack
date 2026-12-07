@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Never commit lab credentials, AWS keys, or raw log exports
+.env
+*.pem
+*.key
+credentials*
+*.evtx
+*.json.gz
+exports/
+
+.DS_Store
+Thumbs.db
