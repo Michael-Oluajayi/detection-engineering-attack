@@ -1,0 +1,27 @@
+# DET-020  |  T1562.001 Impair Defenses: Disable or Modify Tools
+title: GuardDuty Detector Deleted or Disabled
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f20
+status: test
+description: Detects GuardDuty being deleted or turned off, which removes AWS threat detection for the account.
+references:
+- https://attack.mitre.org/techniques/T1562/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.defense-evasion
+- attack.t1562.001
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: guardduty.amazonaws.com
+    eventName:
+    - DeleteDetector
+    - UpdateDetector
+    - DisassociateFromMasterAccount
+    - CreateFilter
+  condition: selection
+falsepositives:
+- Approved GuardDuty configuration changes
+level: critical
