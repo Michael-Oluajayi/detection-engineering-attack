@@ -1,0 +1,23 @@
+# DET-017  |  T1110 Brute Force
+title: AWS Console Login Failure
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f17
+status: test
+description: Records failed AWS console logins so repeated failures against one user or from one IP can be spotted.
+references:
+- https://attack.mitre.org/techniques/T1110/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.credential-access
+- attack.t1110
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventName: ConsoleLogin
+    errorMessage: Failed authentication
+  condition: selection
+falsepositives:
+- Users mistyping passwords
+level: low
