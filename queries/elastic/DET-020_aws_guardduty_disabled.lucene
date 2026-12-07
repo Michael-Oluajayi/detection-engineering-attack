@@ -1,0 +1,1 @@
+eventSource:guardduty.amazonaws.com AND (eventName:(DeleteDetector OR UpdateDetector OR DisassociateFromMasterAccount OR CreateFilter))
