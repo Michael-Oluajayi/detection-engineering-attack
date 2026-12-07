@@ -1,0 +1,1 @@
+(process.executable:(*\\net.exe OR *\\net1.exe)) AND (process.command_line:(*group\ \"domain\ admins\"\ \/domain* OR *group\ \"enterprise\ admins\"\ \/domain* OR *user\ \/domain*))
