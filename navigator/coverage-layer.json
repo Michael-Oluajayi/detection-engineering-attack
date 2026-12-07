@@ -1,0 +1,308 @@
+{
+  "name": "Detection Coverage - Michael Olu-Ajayi",
+  "versions": {
+    "attack": "16",
+    "navigator": "5.1.0",
+    "layer": "4.5"
+  },
+  "domain": "enterprise-attack",
+  "description": "22 Sigma detections across Windows endpoints and AWS CloudTrail.",
+  "filters": {
+    "platforms": [
+      "Windows",
+      "IaaS",
+      "Identity Provider"
+    ]
+  },
+  "sorting": 3,
+  "layout": {
+    "layout": "side",
+    "showName": true,
+    "showID": true
+  },
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1003.001",
+      "tactic": "credential-access",
+      "score": 1,
+      "color": "",
+      "comment": "DET-002 Suspicious Access to LSASS Memory",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1021.001",
+      "tactic": "lateral-movement",
+      "score": 1,
+      "color": "",
+      "comment": "DET-012 Remote Desktop Logon",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053.005",
+      "tactic": "execution",
+      "score": 1,
+      "color": "",
+      "comment": "DET-006 Scheduled Task Created via Command Line",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053.005",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-006 Scheduled Task Created via Command Line",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053.005",
+      "tactic": "privilege-escalation",
+      "score": 1,
+      "color": "",
+      "comment": "DET-006 Scheduled Task Created via Command Line",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1059.001",
+      "tactic": "execution",
+      "score": 1,
+      "color": "",
+      "comment": "DET-001 PowerShell Executed With Encoded Command",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1070.001",
+      "tactic": "defense-evasion",
+      "score": 1,
+      "color": "",
+      "comment": "DET-008 Windows Security Event Log Cleared",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1078.004",
+      "tactic": "defense-evasion",
+      "score": 1,
+      "color": "",
+      "comment": "DET-016 AWS Root Account Console Login",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1078.004",
+      "tactic": "initial-access",
+      "score": 1,
+      "color": "",
+      "comment": "DET-016 AWS Root Account Console Login",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1078.004",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-016 AWS Root Account Console Login",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1078.004",
+      "tactic": "privilege-escalation",
+      "score": 1,
+      "color": "",
+      "comment": "DET-016 AWS Root Account Console Login",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1087.002",
+      "tactic": "discovery",
+      "score": 1,
+      "color": "",
+      "comment": "DET-011 Domain Admin Group Discovery",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-004 User Added to Privileged Group",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098",
+      "tactic": "privilege-escalation",
+      "score": 1,
+      "color": "",
+      "comment": "DET-004 User Added to Privileged Group",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098.001",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-018 IAM Access Key Created",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1098.001",
+      "tactic": "privilege-escalation",
+      "score": 1,
+      "color": "",
+      "comment": "DET-018 IAM Access Key Created",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1105",
+      "tactic": "command-and-control",
+      "score": 1,
+      "color": "",
+      "comment": "DET-010 Certutil Used to Download a File",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1110",
+      "tactic": "credential-access",
+      "score": 1,
+      "color": "",
+      "comment": "DET-017 AWS Console Login Failure",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1110.001",
+      "tactic": "credential-access",
+      "score": 1,
+      "color": "",
+      "comment": "DET-005 Account Locked Out (Possible Password Guessing)",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1136.001",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-003 New Local or Domain User Account Created",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1136.003",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-019 New IAM User Created",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1218.011",
+      "tactic": "defense-evasion",
+      "score": 1,
+      "color": "",
+      "comment": "DET-014 Rundll32 Loading a DLL From a User-Writable Path",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1490",
+      "tactic": "impact",
+      "score": 1,
+      "color": "",
+      "comment": "DET-013 Volume Shadow Copies Deleted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1530",
+      "tactic": "collection",
+      "score": 1,
+      "color": "",
+      "comment": "DET-021 S3 Public Access Block Removed or Bucket Made Public",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1547.001",
+      "tactic": "persistence",
+      "score": 1,
+      "color": "",
+      "comment": "DET-007 Registry Run Key Persistence",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1547.001",
+      "tactic": "privilege-escalation",
+      "score": 1,
+      "color": "",
+      "comment": "DET-007 Registry Run Key Persistence",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1562.001",
+      "tactic": "defense-evasion",
+      "score": 2,
+      "color": "",
+      "comment": "DET-009 Microsoft Defender Real-Time Protection Disabled; DET-020 GuardDuty Detector Deleted or Disabled",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1562.008",
+      "tactic": "defense-evasion",
+      "score": 1,
+      "color": "",
+      "comment": "DET-015 AWS CloudTrail Logging Stopped or Deleted",
+      "enabled": true,
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1580",
+      "tactic": "discovery",
+      "score": 1,
+      "color": "",
+      "comment": "DET-022 Cloud Infrastructure Discovery From a New Principal",
+      "enabled": true,
+      "showSubtechniques": true
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#d6e9ff",
+      "#4f9cff",
+      "#0b3d91"
+    ],
+    "minValue": 0,
+    "maxValue": 2
+  },
+  "legendItems": [
+    {
+      "label": "1 detection",
+      "color": "#8fc1ff"
+    },
+    {
+      "label": "2+ detections",
+      "color": "#0b3d91"
+    }
+  ],
+  "showTacticRowBackground": true,
+  "tacticRowBackground": "#1f2937"
+}
