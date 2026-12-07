@@ -1,0 +1,1 @@
+(eventName:(GetAccountAuthorizationDetails OR ListBuckets OR DescribeInstances OR ListUsers OR ListRoles)) AND (NOT userIdentity.type:AWSService)
