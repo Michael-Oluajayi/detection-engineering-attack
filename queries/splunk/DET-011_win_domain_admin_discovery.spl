@@ -1,0 +1,1 @@
+(Image IN ("*\\net.exe", "*\\net1.exe")) (CommandLine IN ("*group \"domain admins\" /domain*", "*group \"enterprise admins\" /domain*", "*user /domain*"))
