@@ -1,0 +1,1 @@
+process.command_line:(*DisableRealtimeMonitoring\ $true* OR *DisableRealtimeMonitoring\ 1* OR *Add\-MpPreference\ \-ExclusionPath\ C\:\\*)
