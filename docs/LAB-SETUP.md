@@ -15,7 +15,7 @@ Reuse the domain from the [Active Directory Help Desk lab](https://github.com/Mi
 
 ### How Windows activity turns into an alert
 
-How Windows activity becomes a Splunk alert<img width="3312" height="738" alt="552setup-02-windows-log-flow" src="https://github.com/user-attachments/assets/42293e5d-54f4-4d99-8edb-92d2a9a407b9" />
+How Windows activity becomes a Splunk alert<img width="3312" height="738" alt="" src="https://github.com/user-attachments/assets/42293e5d-54f4-4d99-8edb-92d2a9a407b9" />
 
 Windows records activity in two places. **Sysmon** adds detailed logs (every program that starts, with its full command line). The built-in **Security log** records account and logon activity, but only after you turn on the right audit settings.
 
@@ -30,7 +30,7 @@ Windows records activity in two places. **Sysmon** adds detailed logs (every pro
    ```
 4. Confirm events in Event Viewer: **Applications and Services Logs > Microsoft > Windows > Sysmon > Operational**. Open Notepad, then refresh. You should see an Event ID 1 for `notepad.exe`.
 
-<img width="2751" height="417" alt="112setup-02-windows-log-flow" src="https://github.com/user-attachments/assets/e36b23bf-13e5-44a1-a91c-959039d00f86" />
+<img width="2751" height="417" alt="" src="https://github.com/user-attachments/assets/e36b23bf-13e5-44a1-a91c-959039d00f86" />
 (PowerShell showing Sysmon installed)
 png...
 (Event Viewer showing Sysmon Event ID 1)
@@ -55,11 +55,11 @@ Check it worked:
 auditpol /get /category:*
 ```
 
-<img width="2691" height="417" alt="114setup-04-aws-log-flow" src="https://github.com/user-attachments/assets/a3064fab-aeeb-4cdc-b5b2-d7bd61fb4459" /> (auditpol output with Process Creation set to Success)
+<img width="2691" height="417" alt="" src="https://github.com/user-attachments/assets/a3064fab-aeeb-4cdc-b5b2-d7bd61fb4459" /> (auditpol output with Process Creation set to Success)
 
 ### Event IDs this lab uses
 
-Windows event IDs this lab needs <img width="1773" height="788" alt="553setup-03-event-id-cheatsheet" src="https://github.com/user-attachments/assets/b0075ce4-dbb6-45ba-9382-8af22009a7e0" />
+Windows event IDs this lab needs <img width="1773" height="788" alt="" src="https://github.com/user-attachments/assets/b0075ce4-dbb6-45ba-9382-8af22009a7e0" />
 
 
 ## 2. SIEM (Splunk Free)
@@ -81,7 +81,7 @@ Elastic Security works too (see the note at the end of this section), but these 
 6. Create the index: **Settings > Indexes > New Index**, name it `wineventlog`.
 7. Install two add-ons from **Apps > Find More Apps**: **Splunk Add-on for Microsoft Windows** and **Splunk Add-on for Sysmon**. These make the field names match the SPL in `queries/splunk/`.
 
-<img width="2245" height="489" alt="115setup-05-testing-loop" src="https://github.com/user-attachments/assets/a498bd21-980b-4aea-a95c-b61bdaa71754" /> (Splunk home page after login)
+<img width="2245" height="489" alt="" src="https://github.com/user-attachments/assets/a498bd21-980b-4aea-a95c-b61bdaa71754" /> (Splunk home page after login)
 
 ### Install the Universal Forwarder on DC01 and CLIENT01
 
@@ -106,7 +106,7 @@ Elastic Security works too (see the note at the end of this section), but these 
    index=wineventlog | stats count by host, sourcetype
    ```
 
-<img width="1828" height="695" alt="116setup-06-forwarder-reference" src="https://github.com/user-attachments/assets/ba9f93d2-2452-4bf4-a89d-2ab51c75f564" />(the search above showing DC01 and CLIENT01)
+<img width="1828" height="695" alt="" src="https://github.com/user-attachments/assets/ba9f93d2-2452-4bf4-a89d-2ab51c75f564" />(the search above showing DC01 and CLIENT01)
 
 ### Load the detections
 
@@ -118,7 +118,7 @@ index=wineventlog sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operationa
 
 Save each one: **Save As > Alert**, run on a cron schedule every 5 minutes (`*/5 * * * *`), time range last 5 minutes, trigger when results are greater than 0, action **Add to Triggered Alerts**.
 
-<img width="1192" height="624" alt="117setup-07-alert-settings-reference" src="https://github.com/user-attachments/assets/2cbe39f0-0c68-4900-aa39-28085ea5d721" /> (Searches, Reports, and Alerts page listing your detections)
+<img width="1192" height="624" alt="" src="https://github.com/user-attachments/assets/2cbe39f0-0c68-4900-aa39-28085ea5d721" /> (Searches, Reports, and Alerts page listing your detections)
 
 > **Using Elastic instead?** Install Winlogbeat on each Windows VM. The Lucene queries in `queries/elastic/` use ECS field names from Winlogbeat 7+.
 
