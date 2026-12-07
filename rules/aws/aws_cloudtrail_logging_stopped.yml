@@ -1,0 +1,27 @@
+# DET-015  |  T1562.008 Impair Defenses: Disable or Modify Cloud Logs
+title: AWS CloudTrail Logging Stopped or Deleted
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f15
+status: test
+description: Detects CloudTrail trails being stopped, deleted, or changed, which blinds the account's audit log.
+references:
+- https://attack.mitre.org/techniques/T1562/008/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.defense-evasion
+- attack.t1562.008
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: cloudtrail.amazonaws.com
+    eventName:
+    - StopLogging
+    - DeleteTrail
+    - UpdateTrail
+    - PutEventSelectors
+  condition: selection
+falsepositives:
+- Approved logging changes through infrastructure as code
+level: critical
