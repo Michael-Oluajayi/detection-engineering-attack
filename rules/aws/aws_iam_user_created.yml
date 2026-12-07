@@ -1,0 +1,23 @@
+# DET-019  |  T1136.003 Create Account: Cloud Account
+title: New IAM User Created
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f19
+status: test
+description: Detects creation of a new IAM user, a common persistence step after an account is compromised.
+references:
+- https://attack.mitre.org/techniques/T1136/003/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.persistence
+- attack.t1136.003
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: iam.amazonaws.com
+    eventName: CreateUser
+  condition: selection
+falsepositives:
+- Approved onboarding (most orgs use SSO instead of IAM users)
+level: medium
