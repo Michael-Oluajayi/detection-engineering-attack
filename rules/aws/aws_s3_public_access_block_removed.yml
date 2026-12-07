@@ -1,0 +1,28 @@
+# DET-021  |  T1530 Data from Cloud Storage
+title: S3 Public Access Block Removed or Bucket Made Public
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f21
+status: test
+description: Detects the S3 public access block being deleted or a bucket ACL or policy being changed, which can expose data
+  publicly.
+references:
+- https://attack.mitre.org/techniques/T1530/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.collection
+- attack.t1530
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventSource: s3.amazonaws.com
+    eventName:
+    - DeletePublicAccessBlock
+    - PutBucketPolicy
+    - PutBucketAcl
+    - DeleteBucketPolicy
+  condition: selection
+falsepositives:
+- Approved static website buckets
+level: high
