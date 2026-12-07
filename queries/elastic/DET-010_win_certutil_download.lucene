@@ -1,0 +1,1 @@
+process.executable:*\\certutil.exe AND (process.command_line:(*\-urlcache* OR *\/urlcache* OR *\-split\ \-f\ http* OR *verifyctl*))
