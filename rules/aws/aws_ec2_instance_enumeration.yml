@@ -1,0 +1,30 @@
+# DET-022  |  T1580 Cloud Infrastructure Discovery
+title: Cloud Infrastructure Discovery From a New Principal
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f22
+status: test
+description: Records broad discovery API calls (DescribeInstances, ListBuckets, GetAccountAuthorizationDetails) for correlation
+  with other alerts.
+references:
+- https://attack.mitre.org/techniques/T1580/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.discovery
+- attack.t1580
+logsource:
+  product: aws
+  service: cloudtrail
+detection:
+  selection:
+    eventName:
+    - GetAccountAuthorizationDetails
+    - ListBuckets
+    - DescribeInstances
+    - ListUsers
+    - ListRoles
+  filter_aws_service:
+    userIdentity.type: AWSService
+  condition: selection and not filter_aws_service
+falsepositives:
+- Normal console browsing and security tools (high volume, use for correlation only)
+level: low
