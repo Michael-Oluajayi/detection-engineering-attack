@@ -1,0 +1,6 @@
+sigma-cli==4.1.2
+pySigma==2.4.0
+pySigma-backend-splunk==3.1.0
+pySigma-backend-elasticsearch==2.2.0
+matplotlib
+pyyaml
