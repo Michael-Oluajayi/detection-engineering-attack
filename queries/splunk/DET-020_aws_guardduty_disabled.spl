@@ -1,0 +1,1 @@
+eventSource="guardduty.amazonaws.com" (eventName IN ("DeleteDetector", "UpdateDetector", "DisassociateFromMasterAccount", "CreateFilter"))
