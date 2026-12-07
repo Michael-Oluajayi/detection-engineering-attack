@@ -1,346 +1,409 @@
 """
-Build everything from scripts/catalog.py:
+Single source of truth for every detection in this repo.
 
-  rules/**.yml                      Sigma rules
-  queries/splunk/*.spl              Splunk SPL (converted with pySigma)
-  queries/elastic/*.lucene          Elastic Lucene (converted with pySigma)
-  navigator/coverage-layer.json     MITRE ATT&CK Navigator layer
-  images/attack-coverage-heatmap.png
-  images/detections-by-tactic.png
-  docs/RUNBOOKS.md, tests/TEST-PLAN.md
-  README.md detection table (between the DETECTIONS markers)
+Each entry becomes:
+  - a Sigma rule in rules/<platform>/
+  - a row in the README detection table
+  - a cell in the ATT&CK coverage heatmap and Navigator layer
+  - a test case in tests/TEST-PLAN.md
+  - a triage runbook in docs/RUNBOOKS.md
 
-Usage:  python scripts/build.py            (needs: pip install sigma-cli pySigma-backend-splunk pySigma-backend-elasticsearch matplotlib pyyaml)
-        python scripts/build.py --no-convert   (skip query conversion)
+Run `python scripts/build.py` after editing this file.
 """
 
-import json
-import subprocess
-import sys
-from collections import Counter, defaultdict
-from pathlib import Path
+AUTHOR = "Michael Olu-Ajayi"
+DATE = "2026-12-05"
 
-import yaml
+# ATT&CK tactic order (Enterprise matrix)
+TACTICS = [
+    ("reconnaissance", "Reconnaissance"),
+    ("resource-development", "Resource Development"),
+    ("initial-access", "Initial Access"),
+    ("execution", "Execution"),
+    ("persistence", "Persistence"),
+    ("privilege-escalation", "Privilege Escalation"),
+    ("defense-evasion", "Defense Evasion"),
+    ("credential-access", "Credential Access"),
+    ("discovery", "Discovery"),
+    ("lateral-movement", "Lateral Movement"),
+    ("collection", "Collection"),
+    ("command-and-control", "Command and Control"),
+    ("exfiltration", "Exfiltration"),
+    ("impact", "Impact"),
+]
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts"))
-from catalog import AUTHOR, DATE, DETECTIONS, TACTICS  # noqa: E402
-
-TACTIC_NAME = dict(TACTICS)
-LEVEL_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-
-
-# ----------------------------------------------------------------------------- sigma
-def sigma_rule(d):
-    tags = [f"attack.{t}" for t in d["tactics"]] + [f"attack.{d['technique'].lower()}"]
-    rule = {
-        "title": d["title"],
-        "id": d["uuid"],
-        "status": "test",
-        "description": d["description"],
-        "references": [f"https://attack.mitre.org/techniques/{d['technique'].replace('.', '/')}/"],
-        "author": AUTHOR,
-        "date": DATE,
-        "tags": tags,
-        "logsource": d["logsource"],
-        "detection": d["detection"],
-        "falsepositives": d["falsepositives"],
-        "level": d["level"],
-    }
-    return rule
-
-
-def rule_path(d):
-    return ROOT / "rules" / d["platform"] / f"{d['file']}.yml"
-
-
-def write_rules():
-    for d in DETECTIONS:
-        p = rule_path(d)
-        p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", newline="\n") as f:
-            f.write(f"# {d['key']}  |  {d['technique']} {d['technique_name']}\n")
-            yaml.safe_dump(sigma_rule(d), f, sort_keys=False, allow_unicode=True, width=120)
-    print(f"wrote {len(DETECTIONS)} Sigma rules")
-
-
-# ----------------------------------------------------------------------------- convert
-def convert(d, target, pipeline, outdir, ext):
-    cmd = ["sigma", "convert", "-t", target]
-    cmd += ["-p", pipeline] if pipeline else ["--without-pipeline"]
-    cmd += [str(rule_path(d))]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit(f"conversion failed for {d['file']} ({target}):\n{r.stderr}")
-    q = r.stdout.strip()
-    out = ROOT / "queries" / outdir / f"{d['key']}_{d['file']}.{ext}"
-    out.write_text(f"{q}\n", newline="\n")
-    return q
-
-
-def convert_all():
-    results = {}
-    for d in DETECTIONS:
-        win = d["platform"] == "windows"
-        spl = convert(d, "splunk", "splunk_windows" if win else None, "splunk", "spl")
-        luc = convert(d, "lucene", "ecs_windows" if win else None, "elastic", "lucene")
-        results[d["key"]] = (spl, luc)
-    print(f"converted {len(results)} rules to Splunk SPL and Elastic Lucene")
-    return results
-
-
-# ----------------------------------------------------------------------------- navigator
-def navigator_layer():
-    entries = defaultdict(lambda: {"score": 0, "names": []})
-    for d in DETECTIONS:
-        for t in d["tactics"]:
-            e = entries[(d["technique"], t)]
-            e["score"] += 1
-            e["names"].append(f"{d['key']} {d['title']}")
-    techniques = [
-        {
-            "techniqueID": tid,
-            "tactic": tac,
-            "score": e["score"],
-            "color": "",
-            "comment": "; ".join(e["names"]),
-            "enabled": True,
-            "showSubtechniques": True,
-        }
-        for (tid, tac), e in sorted(entries.items())
-    ]
-    layer = {
-        "name": "Detection Coverage - Michael Olu-Ajayi",
-        "versions": {"attack": "16", "navigator": "5.1.0", "layer": "4.5"},
-        "domain": "enterprise-attack",
-        "description": f"{len(DETECTIONS)} Sigma detections across Windows endpoints and AWS CloudTrail.",
-        "filters": {"platforms": ["Windows", "IaaS", "Identity Provider"]},
-        "sorting": 3,
-        "layout": {"layout": "side", "showName": True, "showID": True},
-        "hideDisabled": False,
-        "techniques": techniques,
-        "gradient": {"colors": ["#d6e9ff", "#4f9cff", "#0b3d91"], "minValue": 0, "maxValue": 2},
-        "legendItems": [
-            {"label": "1 detection", "color": "#8fc1ff"},
-            {"label": "2+ detections", "color": "#0b3d91"},
-        ],
-        "showTacticRowBackground": True,
-        "tacticRowBackground": "#1f2937",
-    }
-    out = ROOT / "navigator" / "coverage-layer.json"
-    out.write_text(json.dumps(layer, indent=2) + "\n", newline="\n")
-    print(f"wrote Navigator layer with {len(techniques)} technique/tactic cells")
-
-
-# ----------------------------------------------------------------------------- images
-def heatmap():
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.patches import FancyBboxPatch
-
-    by_tactic = defaultdict(dict)
-    for d in DETECTIONS:
-        for t in d["tactics"]:
-            cell = by_tactic[t].setdefault(d["technique"], {"name": d["technique_name"], "dets": []})
-            cell["dets"].append(d)
-
-    cols = [t for t, _ in TACTICS]
-    max_rows = max(len(v) for v in by_tactic.values())
-    cw, ch, gap = 2.3, 1.05, 0.12
-    fig_w = len(cols) * (cw + gap) + 0.6
-    fig_h = (max_rows + 2.4) * (ch + gap) + 0.8
-    fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=150)
-    bg = "#0d1117"
-    fig.patch.set_facecolor(bg)
-    ax.set_facecolor(bg)
-    ax.set_xlim(0, fig_w)
-    ax.set_ylim(0, fig_h)
-    ax.axis("off")
-
-    ax.text(0.3, fig_h - 0.45, "MITRE ATT&CK Detection Coverage", color="white", fontsize=20, weight="bold", va="center")
-    n_tech = len({d["technique"] for d in DETECTIONS})
-    n_tac = len(by_tactic)
-    ax.text(0.3, fig_h - 0.95,
-            f"{len(DETECTIONS)} Sigma detections  |  {n_tech} techniques  |  {n_tac} of {len(TACTICS)} tactics  |  Windows endpoints + AWS CloudTrail",
-            color="#9da7b3", fontsize=11, va="center")
-
-    def color_for(dets):
-        plats = {x["platform"] for x in dets}
-        n = len(dets)
-        if plats == {"aws"}:
-            return "#f59e0b" if n == 1 else "#b45309"
-        if plats == {"windows"}:
-            return "#3b82f6" if n == 1 else "#1d4ed8"
-        return "#8b5cf6"
-
-    top = fig_h - 1.5
-    for i, tac in enumerate(cols):
-        x = 0.3 + i * (cw + gap)
-        cells = by_tactic.get(tac, {})
-        hdr = FancyBboxPatch((x, top - ch * 0.8), cw, ch * 0.8, boxstyle="round,pad=0.02,rounding_size=0.08",
-                             fc="#21262d", ec="#30363d")
-        ax.add_patch(hdr)
-        ax.text(x + cw / 2, top - ch * 0.4, TACTIC_NAME[tac], color="white", fontsize=9.5, weight="bold",
-                ha="center", va="center", wrap=True)
-        ax.text(x + cw / 2, top - ch * 0.8 - 0.15, f"{len(cells)} technique{'s' if len(cells) != 1 else ''}",
-                color="#9da7b3", fontsize=8, ha="center", va="center")
-        y = top - ch * 0.8 - 0.35
-        if not cells:
-            box = FancyBboxPatch((x, y - ch), cw, ch, boxstyle="round,pad=0.02,rounding_size=0.08",
-                                 fc="#161b22", ec="#30363d", ls="--")
-            ax.add_patch(box)
-            ax.text(x + cw / 2, y - ch / 2, "Gap\n(roadmap)", color="#6e7681", fontsize=8.5, ha="center", va="center")
-        for tid, cell in sorted(cells.items()):
-            box = FancyBboxPatch((x, y - ch), cw, ch, boxstyle="round,pad=0.02,rounding_size=0.08",
-                                 fc=color_for(cell["dets"]), ec="#0d1117")
-            ax.add_patch(box)
-            name = cell["name"].split(": ")[-1]
-            if len(name) > 26:
-                name = name[:25] + "…"
-            ax.text(x + 0.1, y - 0.22, tid, color="white", fontsize=9, weight="bold", va="center")
-            ax.text(x + cw - 0.1, y - 0.22, f"{len(cell['dets'])}", color="white", fontsize=9, weight="bold",
-                    ha="right", va="center")
-            ax.text(x + 0.1, y - 0.55, name, color="white", fontsize=7.6, va="center")
-            keys = ", ".join(dd["key"].replace("DET-", "#") for dd in cell["dets"])
-            ax.text(x + 0.1, y - 0.83, keys, color="#e6edf3", fontsize=7, va="center", alpha=0.85)
-            y -= ch + gap
-
-    # legend
-    ly = 0.35
-    items = [("#3b82f6", "Windows (Sysmon / Security log)"), ("#f59e0b", "AWS (CloudTrail)"),
-             ("#8b5cf6", "Both platforms"), ("#161b22", "Gap on roadmap")]
-    lx = 0.3
-    for c, label in items:
-        ax.add_patch(FancyBboxPatch((lx, ly - 0.12), 0.3, 0.24, boxstyle="round,pad=0.01", fc=c, ec="#30363d"))
-        ax.text(lx + 0.4, ly, label, color="#c9d1d9", fontsize=9, va="center")
-        lx += 3.2
-    ax.text(fig_w - 0.3, ly, "Number in each box = detections mapped  |  #NNN = detection ID",
-            color="#6e7681", fontsize=8.5, ha="right", va="center")
-
-    out = ROOT / "images" / "attack-coverage-heatmap.png"
-    fig.savefig(out, facecolor=bg, bbox_inches="tight")
-    plt.close(fig)
-    print(f"wrote {out.relative_to(ROOT)}")
-
-
-def tactic_bars():
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    win = Counter()
-    aws = Counter()
-    for d in DETECTIONS:
-        for t in d["tactics"]:
-            (win if d["platform"] == "windows" else aws)[t] += 1
-    labels = [n for _, n in TACTICS]
-    keys = [k for k, _ in TACTICS]
-    w = [win[k] for k in keys]
-    a = [aws[k] for k in keys]
-
-    bg = "#0d1117"
-    fig, ax = plt.subplots(figsize=(11, 5.2), dpi=150)
-    fig.patch.set_facecolor(bg)
-    ax.set_facecolor(bg)
-    y = range(len(labels))[::-1]
-    ax.barh(list(y), w, color="#3b82f6", label="Windows")
-    ax.barh(list(y), a, left=w, color="#f59e0b", label="AWS")
-    for yi, wi, ai in zip(y, w, a):
-        if wi + ai:
-            ax.text(wi + ai + 0.1, yi, str(wi + ai), color="white", va="center", fontsize=10, weight="bold")
-    ax.set_yticks(list(y))
-    ax.set_yticklabels(labels, color="#c9d1d9", fontsize=10)
-    ax.tick_params(axis="x", colors="#6e7681")
-    for s in ax.spines.values():
-        s.set_visible(False)
-    ax.xaxis.grid(True, color="#21262d")
-    ax.set_axisbelow(True)
-    ax.set_title("Detections per ATT&CK tactic", color="white", fontsize=15, weight="bold", loc="left", pad=14)
-    leg = ax.legend(frameon=False, loc="lower right", fontsize=10)
-    for t in leg.get_texts():
-        t.set_color("#c9d1d9")
-
-    sev = Counter(d["level"] for d in DETECTIONS)
-    sev_txt = "   ".join(f"{k.title()}: {sev.get(k, 0)}" for k in ["critical", "high", "medium", "low"])
-    fig.text(0.01, 0.01, f"Severity mix   {sev_txt}", color="#9da7b3", fontsize=10)
-
-    out = ROOT / "images" / "detections-by-tactic.png"
-    fig.savefig(out, facecolor=bg, bbox_inches="tight")
-    plt.close(fig)
-    print(f"wrote {out.relative_to(ROOT)}")
-
-
-# ----------------------------------------------------------------------------- docs
-def md_escape(s):
-    return s.replace("|", "\\|")
-
-
-def readme_table():
-    rows = ["| ID | Detection | ATT&CK | Tactic | Data source | Severity | Rule |",
-            "|---|---|---|---|---|---|---|"]
-    for d in sorted(DETECTIONS, key=lambda x: x["key"]):
-        tech = f"[{d['technique']}](https://attack.mitre.org/techniques/{d['technique'].replace('.', '/')}/)"
-        tac = ", ".join(TACTIC_NAME[t] for t in d["tactics"])
-        rel = rule_path(d).relative_to(ROOT).as_posix()
-        rows.append(f"| {d['key']} | {md_escape(d['title'])} | {tech} | {tac} | {md_escape(d['data_source'])} | "
-                    f"{d['level'].title()} | [yml]({rel}) |")
-    return "\n".join(rows)
-
-
-def inject_readme():
-    p = ROOT / "README.md"
-    s = p.read_text()
-    start, end = "<!-- DETECTIONS:START -->", "<!-- DETECTIONS:END -->"
-    a, b = s.index(start) + len(start), s.index(end)
-    s = s[:a] + "\n" + readme_table() + "\n" + s[b:]
-    p.write_text(s, newline="\n")
-    print("updated README detection table")
-
-
-def test_plan():
-    lines = ["# Test Plan", "",
-             "Every detection is proven by emulating the technique in the lab and confirming the alert fires.",
-             "Run each test, fill in **Result**, **Alert time**, and **Notes**, and save the screenshot to `screenshots/` with the listed name.",
-             "", "> Run these only in your own isolated lab VMs and your own lab AWS account.", "",
-             "| ID | Technique | Emulation source | Command / action | Expected alert | Screenshot | Result | Alert time | Notes |",
-             "|---|---|---|---|---|---|---|---|---|"]
-    for d in DETECTIONS:
-        lines.append(f"| {d['key']} | {d['technique']} | {md_escape(d['atomic'])} | `{md_escape(d['simulate'])}` | "
-                     f"{md_escape(d['title'])} | `{d['key'].lower()}-alert.png` | ☐ Pass ☐ Fail | | |")
-    lines += ["", "## Tuning log", "",
-              "Record every false positive you see and what you changed.", "",
-              "| Date | ID | False positive seen | Change made | Rule version |", "|---|---|---|---|---|", "| | | | | |", ""]
-    (ROOT / "tests" / "TEST-PLAN.md").write_text("\n".join(lines), newline="\n")
-    print("wrote tests/TEST-PLAN.md")
-
-
-def runbooks():
-    lines = ["# Triage Runbooks", "",
-             "What a SOC analyst does when each detection fires. Ordered by severity.", ""]
-    for d in sorted(DETECTIONS, key=lambda x: (LEVEL_ORDER[x["level"]], x["key"])):
-        lines += [f"## {d['key']}: {d['title']}",
-                  "",
-                  f"- **Severity:** {d['level'].title()}",
-                  f"- **ATT&CK:** [{d['technique']} {d['technique_name']}](https://attack.mitre.org/techniques/{d['technique'].replace('.', '/')}/)",
-                  f"- **Data source:** {d['data_source']}",
-                  f"- **What it means:** {d['description']}",
-                  f"- **Common false positives:** {'; '.join(d['falsepositives'])}",
-                  f"- **Triage steps:** {d['triage']}",
-                  f"- **Rule:** [`{rule_path(d).relative_to(ROOT).as_posix()}`](../{rule_path(d).relative_to(ROOT).as_posix()})",
-                  ""]
-    (ROOT / "docs" / "RUNBOOKS.md").write_text("\n".join(lines), newline="\n")
-    print("wrote docs/RUNBOOKS.md")
-
-
-if __name__ == "__main__":
-    write_rules()
-    if "--no-convert" not in sys.argv:
-        convert_all()
-    navigator_layer()
-    heatmap()
-    tactic_bars()
-    test_plan()
-    runbooks()
-    if (ROOT / "README.md").exists():
-        inject_readme()
+DETECTIONS = [
+    # ------------------------------------------------------------------ WINDOWS
+    {
+        "key": "DET-001", "platform": "windows", "file": "win_powershell_encoded_command",
+        "title": "PowerShell Executed With Encoded Command",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f01",
+        "technique": "T1059.001", "technique_name": "Command and Scripting Interpreter: PowerShell",
+        "tactics": ["execution"], "level": "high", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects PowerShell launched with an encoded command, a common way attackers hide malicious scripts from command-line logging.",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection_img": {"Image|endswith": ["\\powershell.exe", "\\pwsh.exe"]},
+            "selection_cli": {"CommandLine|contains": [" -enc ", " -EncodedCommand ", " -ec "]},
+            "condition": "all of selection_*",
+        },
+        "falsepositives": ["Some legitimate admin and software deployment tools use encoded commands"],
+        "atomic": "Atomic Red Team T1059.001",
+        "simulate": "powershell.exe -EncodedCommand VwByAGkAdABlAC0ASABvAHMAdAAgACIAZABlAHQAZQBjAHQAaQBvAG4AIAB0AGUAcwB0ACIA",
+        "triage": "Decode the base64 string, identify the parent process and user, check for network connections from the PowerShell process.",
+    },
+    {
+        "key": "DET-002", "platform": "windows", "file": "win_lsass_memory_access",
+        "title": "Suspicious Access to LSASS Memory",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f02",
+        "technique": "T1003.001", "technique_name": "OS Credential Dumping: LSASS Memory",
+        "tactics": ["credential-access"], "level": "critical", "data_source": "Sysmon EID 10",
+        "description": "Detects a process opening LSASS with access rights used by credential dumping tools such as Mimikatz and procdump.",
+        "logsource": {"category": "process_access", "product": "windows"},
+        "detection": {
+            "selection": {"TargetImage|endswith": "\\lsass.exe", "GrantedAccess": ["0x1010", "0x1410", "0x147a", "0x1fffff", "0x143a"]},
+            "filter_system": {"SourceImage|startswith": ["C:\\Windows\\System32\\", "C:\\Program Files\\Windows Defender\\"]},
+            "condition": "selection and not filter_system",
+        },
+        "falsepositives": ["EDR and antivirus products", "Backup software"],
+        "atomic": "Atomic Red Team T1003.001",
+        "simulate": "rundll32.exe C:\\Windows\\System32\\comsvcs.dll, MiniDump <lsass_pid> C:\\Temp\\lsass.dmp full",
+        "triage": "Isolate the host, identify the source process and its hash, reset credentials for every account that logged on to the host.",
+    },
+    {
+        "key": "DET-003", "platform": "windows", "file": "win_local_account_created",
+        "title": "New Local or Domain User Account Created",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f03",
+        "technique": "T1136.001", "technique_name": "Create Account: Local Account",
+        "tactics": ["persistence"], "level": "medium", "data_source": "Security 4720",
+        "description": "Detects creation of a new user account, which attackers use to keep access after the initial compromise.",
+        "logsource": {"product": "windows", "service": "security"},
+        "detection": {"selection": {"EventID": 4720}, "condition": "selection"},
+        "falsepositives": ["Normal onboarding by IT staff (tune by the creating account or an approved change ticket)"],
+        "atomic": "Atomic Red Team T1136.001",
+        "simulate": "net user labtest P@ssw0rd!2026 /add",
+        "triage": "Confirm a matching onboarding ticket. If none, disable the account and review who created it (SubjectUserName).",
+    },
+    {
+        "key": "DET-004", "platform": "windows", "file": "win_user_added_to_admin_group",
+        "title": "User Added to Privileged Group",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f04",
+        "technique": "T1098", "technique_name": "Account Manipulation",
+        "tactics": ["persistence", "privilege-escalation"], "level": "high", "data_source": "Security 4728 / 4732 / 4756",
+        "description": "Detects a member being added to Administrators, Domain Admins, or Enterprise Admins.",
+        "logsource": {"product": "windows", "service": "security"},
+        "detection": {
+            "selection_event": {"EventID": [4728, 4732, 4756]},
+            "selection_group": {"TargetUserName": ["Administrators", "Domain Admins", "Enterprise Admins", "Schema Admins"]},
+            "condition": "all of selection_*",
+        },
+        "falsepositives": ["Approved privilege changes by the identity team"],
+        "atomic": "Atomic Red Team T1098",
+        "simulate": "net localgroup administrators labtest /add",
+        "triage": "Verify an approved change request, remove the membership if unapproved, and review the actor's other activity in the last 24 hours.",
+    },
+    {
+        "key": "DET-005", "platform": "windows", "file": "win_account_lockout",
+        "title": "Account Locked Out (Possible Password Guessing)",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f05",
+        "technique": "T1110.001", "technique_name": "Brute Force: Password Guessing",
+        "tactics": ["credential-access"], "level": "medium", "data_source": "Security 4740",
+        "description": "Detects an account lockout, the end result of repeated failed logons against one account.",
+        "logsource": {"product": "windows", "service": "security"},
+        "detection": {"selection": {"EventID": 4740}, "condition": "selection"},
+        "falsepositives": ["Users with an old password saved on a phone or mapped drive"],
+        "atomic": "Atomic Red Team T1110.001",
+        "simulate": "for /L %i in (1,1,6) do net use \\\\DC01\\IPC$ /user:CORP\\gkim WrongPass%i",
+        "triage": "Check the caller computer (TargetDomainName field), look for many accounts locked from the same source (spraying), contact the user.",
+    },
+    {
+        "key": "DET-006", "platform": "windows", "file": "win_schtasks_create",
+        "title": "Scheduled Task Created via Command Line",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f06",
+        "technique": "T1053.005", "technique_name": "Scheduled Task/Job: Scheduled Task",
+        "tactics": ["execution", "persistence", "privilege-escalation"], "level": "medium", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects schtasks.exe creating a task, a common persistence method that runs payloads at logon or on a timer.",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection": {"Image|endswith": "\\schtasks.exe", "CommandLine|contains": "/create"},
+            "filter_system": {"User|contains": ["SYSTEM", "NT AUTHORITY"]},
+            "condition": "selection and not filter_system",
+        },
+        "falsepositives": ["Software installers and updaters"],
+        "atomic": "Atomic Red Team T1053.005",
+        "simulate": "schtasks /create /tn LabTask /tr calc.exe /sc onlogon",
+        "triage": "Review the task action (/tr), the account it runs as, and the parent process that created it.",
+    },
+    {
+        "key": "DET-007", "platform": "windows", "file": "win_registry_run_key_persistence",
+        "title": "Registry Run Key Persistence",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f07",
+        "technique": "T1547.001", "technique_name": "Boot or Logon Autostart Execution: Registry Run Keys",
+        "tactics": ["persistence", "privilege-escalation"], "level": "medium", "data_source": "Sysmon EID 13",
+        "description": "Detects a value written to a Run or RunOnce key pointing to a user-writable or script location.",
+        "logsource": {"category": "registry_set", "product": "windows"},
+        "detection": {
+            "selection_key": {"TargetObject|contains": ["\\CurrentVersion\\Run\\", "\\CurrentVersion\\RunOnce\\"]},
+            "selection_path": {"Details|contains": ["\\AppData\\", "\\Temp\\", "\\Users\\Public\\", "powershell", "mshta", "wscript"]},
+            "condition": "all of selection_*",
+        },
+        "falsepositives": ["Per-user apps that install to AppData (Teams, Zoom, Spotify)"],
+        "atomic": "Atomic Red Team T1547.001",
+        "simulate": "reg add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v LabRun /t REG_SZ /d \"C:\\Users\\Public\\lab.exe\" /f",
+        "triage": "Check the binary path and hash, who wrote the key, and whether the file exists and is signed.",
+    },
+    {
+        "key": "DET-008", "platform": "windows", "file": "win_security_log_cleared",
+        "title": "Windows Security Event Log Cleared",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f08",
+        "technique": "T1070.001", "technique_name": "Indicator Removal: Clear Windows Event Logs",
+        "tactics": ["defense-evasion"], "level": "high", "data_source": "Security 1102",
+        "description": "Detects the Security event log being cleared, which attackers do to erase evidence.",
+        "logsource": {"product": "windows", "service": "security"},
+        "detection": {"selection": {"EventID": 1102}, "condition": "selection"},
+        "falsepositives": ["Rare. Lab rebuilds or approved log maintenance"],
+        "atomic": "Atomic Red Team T1070.001",
+        "simulate": "wevtutil cl Security",
+        "triage": "Treat as an active incident. Pull logs from the SIEM (already forwarded) for the hour before the clear.",
+    },
+    {
+        "key": "DET-009", "platform": "windows", "file": "win_defender_disabled_powershell",
+        "title": "Microsoft Defender Real-Time Protection Disabled",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f09",
+        "technique": "T1562.001", "technique_name": "Impair Defenses: Disable or Modify Tools",
+        "tactics": ["defense-evasion"], "level": "high", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects PowerShell commands that turn off Microsoft Defender real-time monitoring or add broad exclusions.",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection": {"CommandLine|contains": ["DisableRealtimeMonitoring $true", "DisableRealtimeMonitoring 1", "Add-MpPreference -ExclusionPath C:\\"]},
+            "condition": "selection",
+        },
+        "falsepositives": ["Admins troubleshooting Defender (should be rare and ticketed)"],
+        "atomic": "Atomic Red Team T1562.001 (Disable Windows Defender)",
+        "simulate": "powershell Set-MpPreference -DisableRealtimeMonitoring $true",
+        "triage": "Re-enable protection, find the parent process and user, scan the host with Defender offline scan.",
+    },
+    {
+        "key": "DET-010", "platform": "windows", "file": "win_certutil_download",
+        "title": "Certutil Used to Download a File",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f10",
+        "technique": "T1105", "technique_name": "Ingress Tool Transfer",
+        "tactics": ["command-and-control"], "level": "high", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects certutil.exe, a built-in Windows tool, used to download files from the internet (living off the land).",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection_img": {"Image|endswith": "\\certutil.exe"},
+            "selection_cli": {"CommandLine|contains": ["-urlcache", "/urlcache", "-split -f http", "verifyctl"]},
+            "condition": "all of selection_*",
+        },
+        "falsepositives": ["Very rare in normal use"],
+        "atomic": "Atomic Red Team T1105",
+        "simulate": "certutil.exe -urlcache -split -f https://example.com C:\\Temp\\test.txt",
+        "triage": "Get the URL and the downloaded file, check the file hash, block the domain at the proxy or firewall.",
+    },
+    {
+        "key": "DET-011", "platform": "windows", "file": "win_domain_admin_discovery",
+        "title": "Domain Admin Group Discovery",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f11",
+        "technique": "T1087.002", "technique_name": "Account Discovery: Domain Account",
+        "tactics": ["discovery"], "level": "low", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects net.exe used to list domain admins or all domain users, a common early step before privilege escalation.",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection_img": {"Image|endswith": ["\\net.exe", "\\net1.exe"]},
+            "selection_cli": {"CommandLine|contains": ["group \"domain admins\" /domain", "group \"enterprise admins\" /domain", "user /domain"]},
+            "condition": "all of selection_*",
+        },
+        "falsepositives": ["IT staff and help desk scripts"],
+        "atomic": "Atomic Red Team T1087.002",
+        "simulate": "net group \"domain admins\" /domain",
+        "triage": "Low severity alone. Raise priority if the same host or user also triggers credential access or lateral movement rules.",
+    },
+    {
+        "key": "DET-012", "platform": "windows", "file": "win_rdp_logon",
+        "title": "Remote Desktop Logon",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f12",
+        "technique": "T1021.001", "technique_name": "Remote Services: Remote Desktop Protocol",
+        "tactics": ["lateral-movement"], "level": "low", "data_source": "Security 4624 (LogonType 10)",
+        "description": "Records successful RDP logons so unusual source hosts or accounts can be spotted and correlated.",
+        "logsource": {"product": "windows", "service": "security"},
+        "detection": {"selection": {"EventID": 4624, "LogonType": 10}, "condition": "selection"},
+        "falsepositives": ["Normal admin RDP use (baseline by user and source IP)"],
+        "atomic": "Manual (RDP logon)",
+        "simulate": "mstsc /v:CLIENT01  (log on with a domain user)",
+        "triage": "Compare the source IP and account to the baseline of who normally RDPs to this host.",
+    },
+    {
+        "key": "DET-013", "platform": "windows", "file": "win_shadow_copy_deletion",
+        "title": "Volume Shadow Copies Deleted",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f13",
+        "technique": "T1490", "technique_name": "Inhibit System Recovery",
+        "tactics": ["impact"], "level": "critical", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects deletion of shadow copies, done by almost every ransomware family before encrypting files.",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection_vss": {"Image|endswith": "\\vssadmin.exe", "CommandLine|contains|all": ["delete", "shadows"]},
+            "selection_wmic": {"Image|endswith": "\\wmic.exe", "CommandLine|contains|all": ["shadowcopy", "delete"]},
+            "condition": "1 of selection_*",
+        },
+        "falsepositives": ["Almost never legitimate"],
+        "atomic": "Atomic Red Team T1490",
+        "simulate": "vssadmin delete shadows /all /quiet",
+        "triage": "Treat as ransomware in progress. Isolate the host immediately and check for mass file changes.",
+    },
+    {
+        "key": "DET-014", "platform": "windows", "file": "win_rundll32_from_user_path",
+        "title": "Rundll32 Loading a DLL From a User-Writable Path",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f14",
+        "technique": "T1218.011", "technique_name": "System Binary Proxy Execution: Rundll32",
+        "tactics": ["defense-evasion"], "level": "high", "data_source": "Sysmon EID 1 / Security 4688",
+        "description": "Detects rundll32.exe running a DLL out of Temp, AppData, Downloads, or Public folders.",
+        "logsource": {"category": "process_creation", "product": "windows"},
+        "detection": {
+            "selection": {"Image|endswith": "\\rundll32.exe", "CommandLine|contains": ["\\AppData\\", "\\Temp\\", "\\Downloads\\", "\\Users\\Public\\"]},
+            "condition": "selection",
+        },
+        "falsepositives": ["Some per-user installers"],
+        "atomic": "Atomic Red Team T1218.011",
+        "simulate": "rundll32.exe C:\\Users\\Public\\test.dll,DllMain",
+        "triage": "Collect the DLL and its hash, check signature and parent process.",
+    },
+    # ------------------------------------------------------------------ AWS
+    {
+        "key": "DET-015", "platform": "aws", "file": "aws_cloudtrail_logging_stopped",
+        "title": "AWS CloudTrail Logging Stopped or Deleted",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f15",
+        "technique": "T1562.008", "technique_name": "Impair Defenses: Disable or Modify Cloud Logs",
+        "tactics": ["defense-evasion"], "level": "critical", "data_source": "CloudTrail",
+        "description": "Detects CloudTrail trails being stopped, deleted, or changed, which blinds the account's audit log.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventSource": "cloudtrail.amazonaws.com", "eventName": ["StopLogging", "DeleteTrail", "UpdateTrail", "PutEventSelectors"]},
+            "condition": "selection",
+        },
+        "falsepositives": ["Approved logging changes through infrastructure as code"],
+        "atomic": "Stratus Red Team aws.defense-evasion.cloudtrail-stop",
+        "simulate": "aws cloudtrail stop-logging --name lab-trail",
+        "triage": "Restart logging, identify the principal (userIdentity.arn), and review its actions since its last login.",
+    },
+    {
+        "key": "DET-016", "platform": "aws", "file": "aws_root_console_login",
+        "title": "AWS Root Account Console Login",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f16",
+        "technique": "T1078.004", "technique_name": "Valid Accounts: Cloud Accounts",
+        "tactics": ["initial-access", "persistence", "privilege-escalation", "defense-evasion"], "level": "high", "data_source": "CloudTrail",
+        "description": "Detects a console login with the root user, which should almost never be used day to day.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventName": "ConsoleLogin", "userIdentity.type": "Root"},
+            "condition": "selection",
+        },
+        "falsepositives": ["Rare break-glass or billing tasks"],
+        "atomic": "Manual (root login in a lab account)",
+        "simulate": "Sign in to the lab account console as root",
+        "triage": "Confirm with the account owner, verify MFA was used (additionalEventData.MFAUsed), rotate root credentials if unexpected.",
+    },
+    {
+        "key": "DET-017", "platform": "aws", "file": "aws_console_login_failure",
+        "title": "AWS Console Login Failure",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f17",
+        "technique": "T1110", "technique_name": "Brute Force",
+        "tactics": ["credential-access"], "level": "low", "data_source": "CloudTrail",
+        "description": "Records failed AWS console logins so repeated failures against one user or from one IP can be spotted.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventName": "ConsoleLogin", "errorMessage": "Failed authentication"},
+            "condition": "selection",
+        },
+        "falsepositives": ["Users mistyping passwords"],
+        "atomic": "Manual (failed logins in a lab account)",
+        "simulate": "Attempt 5 console logins with a wrong password",
+        "triage": "Group by sourceIPAddress and userIdentity. Many failures from one IP is guessing; one IP across many users is spraying.",
+    },
+    {
+        "key": "DET-018", "platform": "aws", "file": "aws_access_key_created_for_other_user",
+        "title": "IAM Access Key Created",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f18",
+        "technique": "T1098.001", "technique_name": "Account Manipulation: Additional Cloud Credentials",
+        "tactics": ["persistence", "privilege-escalation"], "level": "medium", "data_source": "CloudTrail",
+        "description": "Detects new IAM access keys, which attackers create to keep long-term programmatic access.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventSource": "iam.amazonaws.com", "eventName": "CreateAccessKey"},
+            "condition": "selection",
+        },
+        "falsepositives": ["Approved service account key rotation"],
+        "atomic": "Stratus Red Team aws.persistence.iam-backdoor-user",
+        "simulate": "aws iam create-access-key --user-name lab-user",
+        "triage": "Check whether the caller created a key for a different user (requestParameters.userName vs userIdentity). Deactivate if unapproved.",
+    },
+    {
+        "key": "DET-019", "platform": "aws", "file": "aws_iam_user_created",
+        "title": "New IAM User Created",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f19",
+        "technique": "T1136.003", "technique_name": "Create Account: Cloud Account",
+        "tactics": ["persistence"], "level": "medium", "data_source": "CloudTrail",
+        "description": "Detects creation of a new IAM user, a common persistence step after an account is compromised.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventSource": "iam.amazonaws.com", "eventName": "CreateUser"},
+            "condition": "selection",
+        },
+        "falsepositives": ["Approved onboarding (most orgs use SSO instead of IAM users)"],
+        "atomic": "Stratus Red Team aws.persistence.iam-create-user-login-profile",
+        "simulate": "aws iam create-user --user-name lab-backdoor",
+        "triage": "Confirm a ticket exists, check what policies were attached next (AttachUserPolicy), delete if unapproved.",
+    },
+    {
+        "key": "DET-020", "platform": "aws", "file": "aws_guardduty_disabled",
+        "title": "GuardDuty Detector Deleted or Disabled",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f20",
+        "technique": "T1562.001", "technique_name": "Impair Defenses: Disable or Modify Tools",
+        "tactics": ["defense-evasion"], "level": "critical", "data_source": "CloudTrail",
+        "description": "Detects GuardDuty being deleted or turned off, which removes AWS threat detection for the account.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventSource": "guardduty.amazonaws.com", "eventName": ["DeleteDetector", "UpdateDetector", "DisassociateFromMasterAccount", "CreateFilter"]},
+            "condition": "selection",
+        },
+        "falsepositives": ["Approved GuardDuty configuration changes"],
+        "atomic": "Manual (AWS CLI)",
+        "simulate": "aws guardduty delete-detector --detector-id <id>",
+        "triage": "Re-enable GuardDuty, identify the principal, and check for other defense evasion events from it.",
+    },
+    {
+        "key": "DET-021", "platform": "aws", "file": "aws_s3_public_access_block_removed",
+        "title": "S3 Public Access Block Removed or Bucket Made Public",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f21",
+        "technique": "T1530", "technique_name": "Data from Cloud Storage",
+        "tactics": ["collection"], "level": "high", "data_source": "CloudTrail",
+        "description": "Detects the S3 public access block being deleted or a bucket ACL or policy being changed, which can expose data publicly.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventSource": "s3.amazonaws.com", "eventName": ["DeletePublicAccessBlock", "PutBucketPolicy", "PutBucketAcl", "DeleteBucketPolicy"]},
+            "condition": "selection",
+        },
+        "falsepositives": ["Approved static website buckets"],
+        "atomic": "Stratus Red Team aws.exfiltration.s3-backdoor-bucket-policy",
+        "simulate": "aws s3api delete-public-access-block --bucket lab-bucket",
+        "triage": "Check requestParameters for the new policy or ACL, restore the block, and review S3 data access logs for downloads.",
+    },
+    {
+        "key": "DET-022", "platform": "aws", "file": "aws_ec2_instance_enumeration",
+        "title": "Cloud Infrastructure Discovery From a New Principal",
+        "uuid": "6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f22",
+        "technique": "T1580", "technique_name": "Cloud Infrastructure Discovery",
+        "tactics": ["discovery"], "level": "low", "data_source": "CloudTrail",
+        "description": "Records broad discovery API calls (DescribeInstances, ListBuckets, GetAccountAuthorizationDetails) for correlation with other alerts.",
+        "logsource": {"product": "aws", "service": "cloudtrail"},
+        "detection": {
+            "selection": {"eventName": ["GetAccountAuthorizationDetails", "ListBuckets", "DescribeInstances", "ListUsers", "ListRoles"]},
+            "filter_aws_service": {"userIdentity.type": "AWSService"},
+            "condition": "selection and not filter_aws_service",
+        },
+        "falsepositives": ["Normal console browsing and security tools (high volume, use for correlation only)"],
+        "atomic": "Stratus Red Team aws.discovery.ec2-enumerate-from-instance",
+        "simulate": "aws iam get-account-authorization-details > /dev/null",
+        "triage": "Low severity alone. Raise priority if the same principal triggers a persistence or defense evasion rule within an hour.",
+    },
+]
