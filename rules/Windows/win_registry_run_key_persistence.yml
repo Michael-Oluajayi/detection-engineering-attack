@@ -1,0 +1,33 @@
+# DET-007  |  T1547.001 Boot or Logon Autostart Execution: Registry Run Keys
+title: Registry Run Key Persistence
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f07
+status: test
+description: Detects a value written to a Run or RunOnce key pointing to a user-writable or script location.
+references:
+- https://attack.mitre.org/techniques/T1547/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.persistence
+- attack.privilege-escalation
+- attack.t1547.001
+logsource:
+  category: registry_set
+  product: windows
+detection:
+  selection_key:
+    TargetObject|contains:
+    - \CurrentVersion\Run\
+    - \CurrentVersion\RunOnce\
+  selection_path:
+    Details|contains:
+    - \AppData\
+    - \Temp\
+    - \Users\Public\
+    - powershell
+    - mshta
+    - wscript
+  condition: all of selection_*
+falsepositives:
+- Per-user apps that install to AppData (Teams, Zoom, Spotify)
+level: medium
