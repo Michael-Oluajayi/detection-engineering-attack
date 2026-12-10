@@ -1,0 +1,30 @@
+# DET-001  |  T1059.001 Command and Scripting Interpreter: PowerShell
+title: PowerShell Executed With Encoded Command
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f01
+status: test
+description: Detects PowerShell launched with an encoded command, a common way attackers hide malicious scripts from command-line
+  logging.
+references:
+- https://attack.mitre.org/techniques/T1059/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.execution
+- attack.t1059.001
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith:
+    - \powershell.exe
+    - \pwsh.exe
+  selection_cli:
+    CommandLine|contains:
+    - ' -enc '
+    - ' -EncodedCommand '
+    - ' -ec '
+  condition: all of selection_*
+falsepositives:
+- Some legitimate admin and software deployment tools use encoded commands
+level: high
