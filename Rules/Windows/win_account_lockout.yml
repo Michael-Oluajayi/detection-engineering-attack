@@ -1,0 +1,22 @@
+# DET-005  |  T1110.001 Brute Force: Password Guessing
+title: Account Locked Out (Possible Password Guessing)
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f05
+status: test
+description: Detects an account lockout, the end result of repeated failed logons against one account.
+references:
+- https://attack.mitre.org/techniques/T1110/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.credential-access
+- attack.t1110.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4740
+  condition: selection
+falsepositives:
+- Users with an old password saved on a phone or mapped drive
+level: medium
