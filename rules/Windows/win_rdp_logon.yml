@@ -1,0 +1,23 @@
+ # DET-012  |  T1021.001 Remote Services: Remote Desktop Protocol
+title: Remote Desktop Logon
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f12
+status: test
+description: Records successful RDP logons so unusual source hosts or accounts can be spotted and correlated.
+references:
+- https://attack.mitre.org/techniques/T1021/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.lateral-movement
+- attack.t1021.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4624
+    LogonType: 10
+  condition: selection
+falsepositives:
+- Normal admin RDP use (baseline by user and source IP)
+level: low
