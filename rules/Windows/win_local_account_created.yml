@@ -1,0 +1,22 @@
+# DET-003  |  T1136.001 Create Account: Local Account
+title: New Local or Domain User Account Created
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f03
+status: test
+description: Detects creation of a new user account, which attackers use to keep access after the initial compromise.
+references:
+- https://attack.mitre.org/techniques/T1136/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.persistence
+- attack.t1136.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4720
+  condition: selection
+falsepositives:
+- Normal onboarding by IT staff (tune by the creating account or an approved change ticket)
+level: medium
