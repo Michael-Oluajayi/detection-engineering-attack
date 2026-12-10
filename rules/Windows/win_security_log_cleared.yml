@@ -1,0 +1,22 @@
+# DET-008  |  T1070.001 Indicator Removal: Clear Windows Event Logs
+title: Windows Security Event Log Cleared
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f08
+status: test
+description: Detects the Security event log being cleared, which attackers do to erase evidence.
+references:
+- https://attack.mitre.org/techniques/T1070/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.defense-evasion
+- attack.t1070.001
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 1102
+  condition: selection
+falsepositives:
+- Rare. Lab rebuilds or approved log maintenance
+level: high
