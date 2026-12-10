@@ -1,0 +1,33 @@
+# DET-002  |  T1003.001 OS Credential Dumping: LSASS Memory
+title: Suspicious Access to LSASS Memory
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f02
+status: test
+description: Detects a process opening LSASS with access rights used by credential dumping tools such as Mimikatz and procdump.
+references:
+- https://attack.mitre.org/techniques/T1003/001/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.credential-access
+- attack.t1003.001
+logsource:
+  category: process_access
+  product: windows
+detection:
+  selection:
+    TargetImage|endswith: \lsass.exe
+    GrantedAccess:
+    - '0x1010'
+    - '0x1410'
+    - '0x147a'
+    - '0x1fffff'
+    - '0x143a'
+  filter_system:
+    SourceImage|startswith:
+    - C:\Windows\System32\
+    - C:\Program Files\Windows Defender\
+  condition: selection and not filter_system
+falsepositives:
+- EDR and antivirus products
+- Backup software
+level: critical
