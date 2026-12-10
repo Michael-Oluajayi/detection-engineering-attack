@@ -1,0 +1,30 @@
+# DET-013  |  T1490 Inhibit System Recovery
+title: Volume Shadow Copies Deleted
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f13
+status: test
+description: Detects deletion of shadow copies, done by almost every ransomware family before encrypting files.
+references:
+- https://attack.mitre.org/techniques/T1490/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.impact
+- attack.t1490
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_vss:
+    Image|endswith: \vssadmin.exe
+    CommandLine|contains|all:
+    - delete
+    - shadows
+  selection_wmic:
+    Image|endswith: \wmic.exe
+    CommandLine|contains|all:
+    - shadowcopy
+    - delete
+  condition: 1 of selection_*
+falsepositives:
+- Almost never legitimate
+level: critical
