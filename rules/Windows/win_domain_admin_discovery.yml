@@ -1,0 +1,29 @@
+# DET-011  |  T1087.002 Account Discovery: Domain Account
+title: Domain Admin Group Discovery
+id: 6f3e1b2a-1c4d-4e8a-9b7f-0a1d2c3e4f11
+status: test
+description: Detects net.exe used to list domain admins or all domain users, a common early step before privilege escalation.
+references:
+- https://attack.mitre.org/techniques/T1087/002/
+author: Michael Olu-Ajayi
+date: '2026-12-05'
+tags:
+- attack.discovery
+- attack.t1087.002
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith:
+    - \net.exe
+    - \net1.exe
+  selection_cli:
+    CommandLine|contains:
+    - group "domain admins" /domain
+    - group "enterprise admins" /domain
+    - user /domain
+  condition: all of selection_*
+falsepositives:
+- IT staff and help desk scripts
+level: low
