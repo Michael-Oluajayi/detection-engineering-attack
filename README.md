@@ -6,7 +6,7 @@ A detection-as-code project: **22 Sigma detections** for Windows endpoints and A
 
 Every rule ships with false positive notes, an emulation test, and a SOC triage runbook.
 
-![ATT&CK coverage heatmap](images/attack-coverage-heatmap.png)
+<img src="Images/attack-coverage-heatmap.png" width="800" alt="MITRE ATT&CK coverage heatmap">
 
 ---
 
@@ -25,7 +25,7 @@ Writing one alert is easy. Running detections like a real security team is the h
 
 ## Architecture
 
-![Architecture](images/architecture.png)
+<img src="Images/architecture.png" width="800" alt="Architecture diagram">
 
 - **Windows lab:** a domain controller and a Windows 11 workstation with **Sysmon** and advanced audit policy, forwarding to the SIEM.
 - **AWS lab account:** **CloudTrail** in all regions delivering to S3, ingested by the SIEM.
@@ -34,7 +34,7 @@ Writing one alert is easy. Running detections like a real security team is the h
 
 ## Detection lifecycle
 
-![Detection lifecycle](images/detection-lifecycle.png)
+<img src="Images/detection-lifecycle.png" width="800" alt="Detection lifecycle">
 
 Every rule goes through the same 8 steps, from researching the technique to tuning false positives and updating the coverage map.
 
@@ -67,7 +67,7 @@ Every rule goes through the same 8 steps, from researching the technique to tuni
 | DET-022 | Cloud Infrastructure Discovery From a New Principal | [T1580](https://attack.mitre.org/techniques/T1580/) | Discovery | CloudTrail | Low | [yml](rules/aws/aws_ec2_instance_enumeration.yml) |
 <!-- DETECTIONS:END -->
 
-![Detections per tactic](images/detections-by-tactic.png)
+<img src="Images/detections-by-tactic.png" width="800" alt="Detections by tactic">
 
 ## Example: from Sigma rule to SIEM query
 
